@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.example.blogcms.ArticleServiceTest
+-------------------------------------------------------------------------------
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.802 s - in com.example.blogcms.ArticleServiceTest
