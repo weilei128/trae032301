@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>博客CMS - 文章详情</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header-content { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5rem; font-weight: bold; color: white; text-decoration: none; }
+        .nav { display: flex; gap: 1rem; align-items: center; }
+        .nav a { color: white; text-decoration: none; padding: 0.5rem 1rem; border-radius: 5px; transition: background 0.3s; }
+        .nav a:hover { background: rgba(255,255,255,0.2); }
+        .container { max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+        .article-card { background: white; border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .article-title { font-size: 1.75rem; color: #333; margin-bottom: 1rem; line-height: 1.4; }
+        .article-meta { color: #888; font-size: 0.875rem; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #eee; }
+        .article-meta span { margin-right: 1.5rem; }
+        .article-content { color: #333; line-height: 1.8; font-size: 1.1rem; white-space: pre-wrap; word-wrap: break-word; }
+        .article-actions { display: flex; gap: 1rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #eee; align-items: center; }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 8px; cursor: pointer; font-size: 1rem; transition: all 0.3s; display: inline-flex; align-items: center; gap: 0.5rem; }
+        .btn-like { background: #fff; border: 2px solid #ff6b6b; color: #ff6b6b; }
+        .btn-like:hover, .btn-like.liked { background: #ff6b6b; color: white; }
+        .btn-edit { background: #667eea; color: white; }
+        .btn-edit:hover { background: #5a6fd6; }
+        .btn-delete { background: #dc3545; color: white; }
+        .btn-delete:hover { background: #c82333; }
+        .stats { display: flex; gap: 2rem; color: #888; }
+        .stat-item { display: flex; align-items: center; gap: 0.5rem; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <a href="/index" class="logo">📝 博客CMS</a>
+            <nav class="nav">
+                <a href="/index">首页</a>
+                <th:block th:if="${currentUser}">
+                    <a href="/article/create">写文章</a>
+                    <a href="/my-articles">我的文章</a>
+                    <a href="#" onclick="logout()">退出</a>
+                </th:block>
+                <th:block th:unless="${currentUser}">
+                    <a href="/login">登录</a>
+                    <a href="/register">注册</a>
+                </th:block>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="article-card">
+            <h1 class="article-title" th:text="${article.title}"></h1>
+            <div class="article-meta">
+                <span>👤 <span th:text="${article.authorName}"></span></span>
+                <span>📅 <span th:text="${#temporals.format(article.createTime, 'yyyy-MM-dd HH:mm')}"></span></span>
+                <span>👁️ <span th:text="${article.viewCount}"></span> 阅读</span>
+                <span>❤️ <span th:text="${article.likeCount}"></span> 点赞</span>
+            </div>
+            <div class="article-content" th:text="${article.content}"></div>
+            
+            <div class="article-actions">
+                <div class="stats">
+                    <div class="stat-item">👁️ <span th:text="${article.viewCount}"></span></div>
+                    <div class="stat-item">❤️ <span th:text="${article.likeCount}"></span></div>
+                </div>
+                
+                <th:block th:if="${currentUser}">
+                    <button class="btn btn-like" id="likeBtn" 
+                            th:classappend="${hasLiked} ? 'liked'"
+                            th:text="${hasLiked} ? '❤️ 已点赞' : '🤍 点赞'"
+                            onclick="toggleLike()"></button>
+                    
+                    <th:block th:if="${currentUser.id == article.authorId}">
+                        <a class="btn btn-edit" th:href="@{/article/edit/{id}(id=${article.id})}">✏️ 编辑</a>
+                        <button class="btn btn-delete" onclick="deleteArticle()">🗑️ 删除</button>
+                    </th:block>
+                </th:block>
+                <th:block th:unless="${currentUser}">
+                    <span style="color: #888;">登录后可点赞</span>
+                </th:block>
+            </div>
+        </div>
+    </main>
+
+    <script th:inline="javascript">
+        const articleId = [[${article.id}]];
+        let hasLiked = [[${hasLiked}]];
+        
+        async function toggleLike() {
+            const likeBtn = document.getElementById('likeBtn');
+            
+            try {
+                const method = hasLiked ? 'DELETE' : 'POST';
+                const response = await fetch('/api/article/' + articleId + '/like', { method: method });
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    hasLiked = !hasLiked;
+                    likeBtn.classList.toggle('liked');
+                    likeBtn.textContent = hasLiked ? '❤️ 已点赞' : '🤍 点赞';
+                    location.reload();
+                } else if (result.code === 401) {
+                    window.location.href = '/login';
+                }
+            } catch (error) {
+                alert('操作失败');
+            }
+        }
+        
+        async function deleteArticle() {
+            if (!confirm('确定要删除这篇文章吗？')) return;
+            
+            try {
+                const response = await fetch('/api/article/' + articleId, { method: 'DELETE' });
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    window.location.href = '/index';
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('删除失败');
+            }
+        }
+        
+        function logout() {
+            fetch('/api/user/logout', { method: 'POST' })
+                .then(() => window.location.href = '/login');
+        }
+    </script>
+</body>
+</html>

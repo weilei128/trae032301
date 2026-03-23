@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>博客CMS - 首页</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header-content { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5rem; font-weight: bold; }
+        .nav { display: flex; gap: 1rem; align-items: center; }
+        .nav a { color: white; text-decoration: none; padding: 0.5rem 1rem; border-radius: 5px; transition: background 0.3s; }
+        .nav a:hover { background: rgba(255,255,255,0.2); }
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        .search-box { background: white; padding: 1rem; border-radius: 10px; margin-bottom: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .search-form { display: flex; gap: 1rem; }
+        .search-input { flex: 1; padding: 0.75rem 1rem; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1rem; transition: border-color 0.3s; }
+        .search-input:focus { outline: none; border-color: #667eea; }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 8px; cursor: pointer; font-size: 1rem; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(102,126,234,0.4); }
+        .article-list { display: grid; gap: 1.5rem; }
+        .article-card { background: white; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: transform 0.3s, box-shadow 0.3s; }
+        .article-card:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+        .article-title { font-size: 1.25rem; color: #333; margin-bottom: 0.5rem; text-decoration: none; display: block; }
+        .article-title:hover { color: #667eea; }
+        .article-meta { color: #888; font-size: 0.875rem; margin-bottom: 0.75rem; }
+        .article-meta span { margin-right: 1rem; }
+        .article-content { color: #666; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .article-stats { display: flex; gap: 1.5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #eee; }
+        .stat-item { display: flex; align-items: center; gap: 0.5rem; color: #888; font-size: 0.875rem; }
+        .pagination { display: flex; justify-content: center; gap: 0.5rem; margin-top: 2rem; }
+        .page-link { padding: 0.5rem 1rem; background: white; border: 1px solid #e0e0e0; border-radius: 5px; text-decoration: none; color: #333; transition: all 0.3s; }
+        .page-link:hover, .page-link.active { background: #667eea; color: white; border-color: #667eea; }
+        .empty-state { text-align: center; padding: 3rem; color: #888; }
+        .empty-state h3 { margin-bottom: 0.5rem; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">📝 博客CMS</div>
+            <nav class="nav">
+                <a href="/index">首页</a>
+                <th:block th:if="${currentUser}">
+                    <a href="/article/create">写文章</a>
+                    <a href="/my-articles">我的文章</a>
+                    <a href="#" onclick="logout()">退出</a>
+                </th:block>
+                <th:block th:unless="${currentUser}">
+                    <a href="/login">登录</a>
+                    <a href="/register">注册</a>
+                </th:block>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="search-box">
+            <form class="search-form" action="/index" method="get">
+                <input type="text" class="search-input" name="keyword" placeholder="搜索文章标题..." th:value="${keyword}">
+                <button type="submit" class="btn btn-primary">搜索</button>
+            </form>
+        </div>
+
+        <div class="article-list">
+            <div class="article-card" th:each="article : ${pageResult.records}">
+                <a class="article-title" th:href="@{/article/{id}(id=${article.id})}" th:text="${article.title}"></a>
+                <div class="article-meta">
+                    <span>👤 <span th:text="${article.authorName}"></span></span>
+                    <span>📅 <span th:text="${#temporals.format(article.createTime, 'yyyy-MM-dd HH:mm')}"></span></span>
+                </div>
+                <div class="article-content" th:text="${article.content}"></div>
+                <div class="article-stats">
+                    <div class="stat-item">👁️ <span th:text="${article.viewCount}"></span> 阅读</div>
+                    <div class="stat-item">❤️ <span th:text="${article.likeCount}"></span> 点赞</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="empty-state" th:if="${pageResult.records.empty}">
+            <h3>暂无文章</h3>
+            <p>还没有文章，快来发布第一篇吧！</p>
+        </div>
+
+        <div class="pagination" th:if="${pageResult.totalPages > 1}">
+            <a class="page-link" th:href="@{/index(pageNum=${pageResult.pageNum - 1}, keyword=${keyword})}" 
+               th:if="${pageResult.pageNum > 1}">上一页</a>
+            <a class="page-link" th:each="i : ${#numbers.sequence(1, pageResult.totalPages)}"
+               th:href="@{/index(pageNum=${i}, keyword=${keyword})}"
+               th:classappend="${i == pageResult.pageNum} ? 'active'"
+               th:text="${i}"></a>
+            <a class="page-link" th:href="@{/index(pageNum=${pageResult.pageNum + 1}, keyword=${keyword})}" 
+               th:if="${pageResult.pageNum < pageResult.totalPages}">下一页</a>
+        </div>
+    </main>
+
+    <script>
+        function logout() {
+            fetch('/api/user/logout', { method: 'POST' })
+                .then(() => window.location.href = '/login');
+        }
+    </script>
+</body>
+</html>
