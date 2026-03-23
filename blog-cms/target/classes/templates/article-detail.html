@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章详情 - 博客文章管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+            cursor: pointer;
+        }
+        .nav {
+            display: flex;
+            gap: 10px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+        .article-container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        .article-header {
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .article-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+            line-height: 1.4;
+        }
+        .article-meta {
+            display: flex;
+            gap: 20px;
+            color: #666;
+            font-size: 14px;
+            flex-wrap: wrap;
+        }
+        .article-meta span {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .article-content {
+            font-size: 16px;
+            line-height: 1.8;
+            color: #333;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .article-actions {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #f0f0f0;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+        .like-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 30px;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .like-btn:hover {
+            border-color: #ff4757;
+            color: #ff4757;
+        }
+        .like-btn.liked {
+            background: #ff4757;
+            border-color: #ff4757;
+            color: white;
+        }
+        .like-btn.liked:hover {
+            background: #ff6b81;
+        }
+        .loading {
+            text-align: center;
+            padding: 60px;
+            color: #999;
+        }
+        .error-state {
+            text-align: center;
+            padding: 60px;
+            color: #999;
+        }
+        .error-state-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+        .owner-actions {
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo" onclick="window.location.href='/'">📚 博客文章管理系统</div>
+            <div class="nav" id="nav">
+                <a href="/" class="btn btn-secondary">返回首页</a>
+            </div>
+        </div>
+
+        <div class="article-container" id="articleContainer">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        let currentArticle = null;
+        let currentUser = null;
+
+        // 获取URL参数
+        function getUrlParam(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+
+        // 检查登录状态
+        async function checkLoginStatus() {
+            try {
+                const response = await fetch('/api/user/current');
+                const result = await response.json();
+                if (result.code === 200 && result.data) {
+                    currentUser = result.data;
+                }
+            } catch (error) {
+                console.error('检查登录状态失败:', error);
+            }
+        }
+
+        // 加载文章详情
+        async function loadArticle() {
+            const articleId = getUrlParam('id');
+            if (!articleId) {
+                document.getElementById('articleContainer').innerHTML = `
+                    <div class="error-state">
+                        <div class="error-state-icon">😔</div>
+                        <p>文章ID不能为空</p>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                // 使用带浏览量统计的接口
+                const response = await fetch(`/api/article/${articleId}/detail`);
+                const result = await response.json();
+
+                if (result.code === 200) {
+                    currentArticle = result.data;
+                    renderArticle(result.data);
+                    checkLikeStatus(articleId);
+                    renderOwnerActions();
+                } else {
+                    document.getElementById('articleContainer').innerHTML = `
+                        <div class="error-state">
+                            <div class="error-state-icon">😔</div>
+                            <p>${result.message}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('articleContainer').innerHTML = `
+                    <div class="error-state">
+                        <div class="error-state-icon">😔</div>
+                        <p>加载失败，请稍后重试</p>
+                    </div>
+                `;
+            }
+        }
+
+        // 渲染文章
+        function renderArticle(article) {
+            const container = document.getElementById('articleContainer');
+            container.innerHTML = `
+                <div class="article-header">
+                    <h1 class="article-title">${escapeHtml(article.title)}</h1>
+                    <div class="article-meta">
+                        <span>👤 ${escapeHtml(article.authorName)}</span>
+                        <span>👁️ ${article.viewCount} 阅读</span>
+                        <span>❤️ ${article.likeCount} 点赞</span>
+                        <span>📅 ${formatDate(article.createTime)}</span>
+                        ${article.updateTime !== article.createTime ? `<span>📝 更新于 ${formatDate(article.updateTime)}</span>` : ''}
+                    </div>
+                </div>
+                <div class="article-content">${escapeHtml(article.content)}</div>
+                <div class="article-actions">
+                    <button class="like-btn" id="likeBtn" onclick="toggleLike()">
+                        <span>❤️</span>
+                        <span id="likeText">点赞</span>
+                    </button>
+                </div>
+                <div class="article-actions owner-actions" id="ownerActions"></div>
+            `;
+        }
+
+        // 渲染作者操作按钮
+        function renderOwnerActions() {
+            if (currentUser && currentArticle && currentUser.id === currentArticle.authorId) {
+                document.getElementById('ownerActions').innerHTML = `
+                    <a href="/article/edit?id=${currentArticle.id}" class="btn btn-primary">编辑文章</a>
+                    <button class="btn btn-danger" onclick="deleteArticle()">删除文章</button>
+                `;
+            }
+        }
+
+        // 检查点赞状态
+        async function checkLikeStatus(articleId) {
+            try {
+                const response = await fetch(`/api/like/article/${articleId}/status`);
+                const result = await response.json();
+                
+                if (result.code === 200 && result.data) {
+                    const likeBtn = document.getElementById('likeBtn');
+                    const likeText = document.getElementById('likeText');
+                    likeBtn.classList.add('liked');
+                    likeText.textContent = '已点赞';
+                }
+            } catch (error) {
+                console.error('检查点赞状态失败:', error);
+            }
+        }
+
+        // 切换点赞
+        async function toggleLike() {
+            if (!currentArticle) return;
+
+            const likeBtn = document.getElementById('likeBtn');
+            const likeText = document.getElementById('likeText');
+            const isLiked = likeBtn.classList.contains('liked');
+
+            try {
+                const url = `/api/like/article/${currentArticle.id}`;
+                const response = await fetch(url, {
+                    method: isLiked ? 'DELETE' : 'POST'
+                });
+                const result = await response.json();
+
+                if (result.code === 200) {
+                    if (isLiked) {
+                        likeBtn.classList.remove('liked');
+                        likeText.textContent = '点赞';
+                        currentArticle.likeCount--;
+                    } else {
+                        likeBtn.classList.add('liked');
+                        likeText.textContent = '已点赞';
+                        currentArticle.likeCount++;
+                    }
+                    // 更新点赞数显示
+                    loadArticle();
+                } else {
+                    if (result.message === '请先登录') {
+                        alert('请先登录后再点赞');
+                        window.location.href = '/login';
+                    } else {
+                        alert(result.message);
+                    }
+                }
+            } catch (error) {
+                alert('操作失败，请稍后重试');
+            }
+        }
+
+        // 删除文章
+        async function deleteArticle() {
+            if (!confirm('确定要删除这篇文章吗？此操作不可恢复。')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/article/${currentArticle.id}`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+
+                if (result.code === 200) {
+                    alert('删除成功');
+                    window.location.href = '/';
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('删除失败，请稍后重试');
+            }
+        }
+
+        // 转义HTML
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 格式化日期
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN');
+        }
+
+        // 页面加载
+        document.addEventListener('DOMContentLoaded', () => {
+            checkLoginStatus().then(() => {
+                loadArticle();
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+server:
+  port: 10013
+
+spring:
+  application:
+    name: blog-cms
+  thymeleaf:
+    cache: false
+    prefix: classpath:/templates/
+    suffix: .html
+    encoding: UTF-8
+    mode: HTML5
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+# CSV Data Storage Configuration
+csv:
+  data:
+    path: ./data
+    user-file: users.csv
+    article-file: articles.csv
+    like-file: likes.csv
+
+# Logging
+logging:
+  level:
+    com.blog.cms: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

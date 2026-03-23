@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发布/编辑文章 - 博客文章管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+            cursor: pointer;
+        }
+        .nav {
+            display: flex;
+            gap: 10px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        .form-container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        .form-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 25px;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 10px;
+            color: #555;
+            font-weight: 500;
+            font-size: 15px;
+        }
+        .form-input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .form-input:focus {
+            border-color: #667eea;
+        }
+        .form-textarea {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+            min-height: 400px;
+            resize: vertical;
+            font-family: inherit;
+            line-height: 1.6;
+        }
+        .form-textarea:focus {
+            border-color: #667eea;
+        }
+        .form-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: flex-end;
+            margin-top: 30px;
+        }
+        .btn-large {
+            padding: 12px 30px;
+            font-size: 16px;
+        }
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo" onclick="window.location.href='/'">📚 博客文章管理系统</div>
+            <div class="nav">
+                <a href="/" class="btn btn-secondary">返回首页</a>
+            </div>
+        </div>
+
+        <div class="form-container">
+            <h1 class="form-title" id="formTitle">发布新文章</h1>
+            
+            <div class="error-message" id="errorMessage"></div>
+            
+            <form id="articleForm">
+                <input type="hidden" id="articleId">
+                
+                <div class="form-group">
+                    <label class="form-label">文章标题</label>
+                    <input type="text" class="form-input" id="title" placeholder="请输入文章标题" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">文章内容</label>
+                    <textarea class="form-textarea" id="content" placeholder="请输入文章内容..." required></textarea>
+                </div>
+                
+                <div class="form-actions">
+                    <a href="/" class="btn btn-secondary btn-large">取消</a>
+                    <button type="submit" class="btn btn-primary btn-large" id="submitBtn">发布文章</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 获取URL参数
+        function getUrlParam(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+
+        // 检查登录状态
+        async function checkLoginStatus() {
+            try {
+                const response = await fetch('/api/user/current');
+                const result = await response.json();
+                
+                if (result.code !== 200 || !result.data) {
+                    alert('请先登录');
+                    window.location.href = '/login';
+                    return false;
+                }
+                return true;
+            } catch (error) {
+                alert('检查登录状态失败');
+                window.location.href = '/login';
+                return false;
+            }
+        }
+
+        // 加载文章数据（编辑模式）
+        async function loadArticle() {
+            const articleId = getUrlParam('id');
+            if (!articleId) {
+                return; // 新建模式
+            }
+
+            try {
+                const response = await fetch(`/api/article/${articleId}`);
+                const result = await response.json();
+
+                if (result.code === 200) {
+                    const article = result.data;
+                    document.getElementById('articleId').value = article.id;
+                    document.getElementById('title').value = article.title;
+                    document.getElementById('content').value = article.content;
+                    document.getElementById('formTitle').textContent = '编辑文章';
+                    document.getElementById('submitBtn').textContent = '保存修改';
+                } else {
+                    alert(result.message);
+                    window.location.href = '/';
+                }
+            } catch (error) {
+                alert('加载文章失败');
+                window.location.href = '/';
+            }
+        }
+
+        // 提交表单
+        document.getElementById('articleForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const articleId = document.getElementById('articleId').value;
+            const title = document.getElementById('title').value.trim();
+            const content = document.getElementById('content').value.trim();
+            
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.style.display = 'none';
+            
+            if (!title) {
+                errorDiv.textContent = '请输入文章标题';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            if (!content) {
+                errorDiv.textContent = '请输入文章内容';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            const articleData = { title, content };
+            
+            try {
+                let url, method;
+                if (articleId) {
+                    // 编辑模式
+                    url = `/api/article/${articleId}`;
+                    method = 'PUT';
+                } else {
+                    // 新建模式
+                    url = '/api/article';
+                    method = 'POST';
+                }
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(articleData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    if (articleId) {
+                        alert('修改成功');
+                        window.location.href = `/article/detail?id=${articleId}`;
+                    } else {
+                        alert('发布成功');
+                        window.location.href = '/';
+                    }
+                } else {
+                    if (result.message === '请先登录') {
+                        alert('请先登录');
+                        window.location.href = '/login';
+                    } else {
+                        errorDiv.textContent = result.message;
+                        errorDiv.style.display = 'block';
+                    }
+                }
+            } catch (error) {
+                errorDiv.textContent = '操作失败，请稍后重试';
+                errorDiv.style.display = 'block';
+            }
+        });
+
+        // 页面加载
+        document.addEventListener('DOMContentLoaded', async () => {
+            const isLoggedIn = await checkLoginStatus();
+            if (isLoggedIn) {
+                loadArticle();
+            }
+        });
+    </script>
+</body>
+</html>
