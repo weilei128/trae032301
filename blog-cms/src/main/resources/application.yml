@@ -1,0 +1,22 @@
+server:
+  port: 10012
+
+spring:
+  application:
+    name: blog-cms
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    cache: false
+
+csv:
+  storage:
+    path: ./data
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+logging:
+  level:
+    com.blog: DEBUG

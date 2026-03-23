@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>博客CMS - 写文章</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header-content { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5rem; font-weight: bold; color: white; text-decoration: none; }
+        .nav { display: flex; gap: 1rem; align-items: center; }
+        .nav a { color: white; text-decoration: none; padding: 0.5rem 1rem; border-radius: 5px; transition: background 0.3s; }
+        .nav a:hover { background: rgba(255,255,255,0.2); }
+        .container { max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+        .form-card { background: white; border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .form-title { font-size: 1.5rem; color: #333; margin-bottom: 1.5rem; }
+        .form-group { margin-bottom: 1.5rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; color: #333; font-weight: 500; }
+        .form-control { width: 100%; padding: 0.875rem 1rem; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 1rem; transition: border-color 0.3s; }
+        .form-control:focus { outline: none; border-color: #667eea; }
+        textarea.form-control { min-height: 300px; resize: vertical; }
+        .btn-group { display: flex; gap: 1rem; }
+        .btn { padding: 0.875rem 2rem; border: none; border-radius: 10px; cursor: pointer; font-size: 1rem; font-weight: 600; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(102,126,234,0.4); }
+        .btn-secondary { background: #e0e0e0; color: #666; }
+        .btn-secondary:hover { background: #d0d0d0; }
+        .error-msg { background: #fee; color: #c00; padding: 0.75rem; border-radius: 8px; margin-bottom: 1rem; display: none; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <a href="/index" class="logo">📝 博客CMS</a>
+            <nav class="nav">
+                <a href="/index">首页</a>
+                <a href="/article/create">写文章</a>
+                <a href="/my-articles">我的文章</a>
+                <a href="#" onclick="logout()">退出</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="form-card">
+            <h2 class="form-title" th:text="${article != null} ? '编辑文章' : '写文章'"></h2>
+            <div class="error-msg" id="errorMsg"></div>
+            
+            <form id="articleForm">
+                <input type="hidden" id="articleId" th:value="${article?.id}">
+                <div class="form-group">
+                    <label>标题</label>
+                    <input type="text" class="form-control" id="title" required placeholder="请输入文章标题" th:value="${article?.title}">
+                </div>
+                <div class="form-group">
+                    <label>内容</label>
+                    <textarea class="form-control" id="content" required placeholder="请输入文章内容">[[${article?.content}]]</textarea>
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-primary">发布</button>
+                    <button type="button" class="btn btn-secondary" onclick="history.back()">取消</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        document.getElementById('articleForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const errorMsg = document.getElementById('errorMsg');
+            const articleId = document.getElementById('articleId').value;
+            
+            const data = {
+                title: document.getElementById('title').value,
+                content: document.getElementById('content').value
+            };
+            
+            try {
+                const url = articleId ? '/api/article/' + articleId : '/api/article';
+                const method = articleId ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    window.location.href = '/article/' + (articleId || result.data.id);
+                } else {
+                    errorMsg.textContent = result.message;
+                    errorMsg.style.display = 'block';
+                }
+            } catch (error) {
+                errorMsg.textContent = '操作失败，请重试';
+                errorMsg.style.display = 'block';
+            }
+        });
+        
+        function logout() {
+            fetch('/api/user/logout', { method: 'POST' })
+                .then(() => window.location.href = '/login');
+        }
+    </script>
+</body>
+</html>
